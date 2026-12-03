@@ -143,9 +143,13 @@ def main():
     if SIGNATURE_TABLE not in connection.introspection.table_names():
         say("SCHEMA empty: no Specify tables in this database")
         return 0
-    affected = SIGNATURE_INDEX not in constraints(SIGNATURE_TABLE)
     with connection.schema_editor(atomic=False) as editor:
         plan = planned_statements(editor)
+        # Affected if the signature index is missing, or if any declared foreign key or
+        # unique constraint is missing: 0001 creates localityNameIDX before Django runs
+        # its deferred foreign keys, and existing data can block either kind.
+        affected = (SIGNATURE_INDEX not in constraints(SIGNATURE_TABLE)
+                    or any(description.startswith(("foreign key", "unique")) for description, _ in plan))
         counts = {}
         for description, _ in plan:
             kind = "foreign key" if description.startswith("foreign") else description.rsplit(" on ", 1)[0].split(" ")[0]
@@ -160,7 +164,13 @@ def main():
             return 0
         applied, failed, aborted = 0, [], None
         started = time.time()
+        signature_description = f"index {SIGNATURE_INDEX} on {SIGNATURE_TABLE}"
         for n, (description, sql) in enumerate(plan, 1):
+            # Hold back the signature index while anything was blocked by data, so the
+            # database still reads as affected and a re-run after cleanup completes it.
+            if description == signature_description and failed:
+                say("  held back " + description + " until the blocked constraints are restored")
+                break
             t = time.time()
             try:
                 editor.execute(sql)
@@ -175,6 +185,8 @@ def main():
         say("SCHEMA repair applied=%d failed=%d seconds=%.0f" % (applied, len(failed), time.time() - started))
         for description, error in failed:
             say("  FAILED (existing data) " + description + ": " + error[:300])
+        if failed:
+            say("  Correct the duplicate or orphaned rows above, then run the repair again; it resumes where it stopped.")
         if aborted:
             say("  STOPPED at " + aborted[0] + ": " + aborted[1][:300])
             say("  Nothing was rolled back. Fix the cause and run the repair again; it resumes where it stopped.")

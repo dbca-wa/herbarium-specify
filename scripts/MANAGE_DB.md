@@ -77,7 +77,7 @@ The script now stops when migrations fail and checks the schema after `--nuke` a
 3. `./scripts/manage-db.sh uat --repair_schema`
 4. `kubectl scale deployment/specify-worker -n herbarium-specify --replicas=1`
 
-`--repair_schema` runs `scripts/specify_schema_repair.py` inside the specify container. It applies the same repair as the upstream fix, and is safe to run on a healthy database (it finds nothing to do). Schema changes wait on, and block, a WorkBench upload in progress, which is why the worker must be scaled to 0 first. Take a backup with `--save` beforehand.
+`--repair_schema` runs `scripts/specify_schema_repair.py` inside the specify container. It applies the same repair as the upstream fix, and is safe to run on a healthy database (it finds nothing to do). If existing data blocks a constraint (duplicate values or orphaned references), it lists the rows' errors, restores everything else and exits 1; correct the data and run it again to finish. If it stops on any other database error, re-running resumes where it stopped. Schema changes wait on, and block, a WorkBench upload in progress, which is why the worker must be scaled to 0 first. Take a backup with `--save` beforehand.
 
 ### Site-specific indexes
 
