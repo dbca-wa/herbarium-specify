@@ -124,6 +124,9 @@ def planned_statements(editor):
                 uniques.append((f"unique {table}{tuple(f.column for f in fields)}",
                                 str(editor._create_unique_sql(model, fields))))
         for field in meta.local_fields:
+            if field.unique and not field.primary_key and not has_unique(existing, [field.column]):
+                uniques.append((f"unique {table}({field.column})", str(editor._create_unique_sql(model, [field]))))
+        for field in meta.local_fields:
             if (field.remote_field and field.db_constraint
                     and field.remote_field.model._meta.db_table in tables
                     and not has_foreign_key(existing, field.column)):
