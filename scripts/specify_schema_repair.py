@@ -31,7 +31,7 @@ SIGNATURE_INDEX = "localityNameIDX"
 
 # Unique constraints still declared on the models but deliberately dropped by
 # businessrules.0003_catnum_constraint (replaced by a configurable uniqueness rule).
-DROPPED_UNIQUE_CONSTRAINTS = {("collectionobject", ("collectionid", "catalognumber"))}
+DROPPED_UNIQUE_CONSTRAINTS = {("collectionobject", frozenset(("collectionid", "catalognumber")))}
 
 # Errors raised when existing data prevents a constraint from being created:
 # duplicate values (1062, 1022) and orphaned references (1452, 1216). These are
@@ -118,7 +118,7 @@ def planned_statements(editor):
                 target.append((f"index {index.name} on {table}", sql))
         for field_names in meta.unique_together:
             fields = [meta.get_field(name) for name in field_names]
-            if (table, tuple(lower(f.column for f in fields))) in DROPPED_UNIQUE_CONSTRAINTS:
+            if (table, frozenset(lower(f.column for f in fields))) in DROPPED_UNIQUE_CONSTRAINTS:
                 continue
             if not has_unique(existing, [f.column for f in fields]):
                 uniques.append((f"unique {table}{tuple(f.column for f in fields)}",
